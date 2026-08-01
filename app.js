@@ -1,269 +1,369 @@
-/**
- * Aplicación Express con MySQL - CRUD de Usuarios
- * @description API REST para gestión de usuarios con base de datos MySQL
- * @author Tu Nombre
- * @version 1.0.0
- */
+const express = require("express");
+const cors = require("cors");
+require("dotenv").config();
 
-const express = require('express');
-const cors = require('cors');
-require('dotenv').config();
-const appointmentRoutes = require('./routes/appointmentRoutes');
+const { testConnection } = require("./config/database");
 
+const {
+    validateJSON,
+    sanitizeInput,
+    validateContentType
+} = require("./middleware/validation");
 
-// Importar configuraciones y middlewares
-const { testConnection } = require('./config/database');
-const { validateJSON, sanitizeInput, validateContentType } = require('./middleware/validation');
+// Rutas
+const userRoutes = require("./routes/userRoutes");
+const authRoutes = require("./routes/authRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
+const serviceRoutes = require("./routes/serviceRoutes");
+const barberRoutes = require("./routes/barberRoutes");
 
-// Importar rutas
-const userRoutes = require('./routes/userRoutes');
-const authRoutes = require('./routes/authRoutes');
-const ownerRoutes = require("./routes/ownerRoutes");
-const patientRoutes = require("./routes/patientRoutes");
-
-
-
-
-// Crear aplicación Express
 const app = express();
 
-// Configuración del puerto
-const PORT = process.env.PORT || 3000;
-const API_PREFIX = process.env.API_PREFIX || '/api/v1';
+const PORT = process.env.PORT || 3001;
+const API_PREFIX = process.env.API_PREFIX || "/api/v1";
 
-/**
- * CONFIGURACIÓN DE MIDDLEWARES
- */
+/* ==============================
+   MIDDLEWARES
+============================== */
 
-// Middleware para parsear JSON (debe ir antes de las rutas)
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
 
-// Middleware para CORS
-app.use(cors({
-    origin: process.env.NODE_ENV === 'production' 
-        ? ['http://localhost:3001']
-        : [
-            'http://localhost:3000',
-            'http://localhost:3001',
-            'http://127.0.0.1:3000',
-            'http://localhost:8081' // 👈 EXPO WEB
+app.use(
+    express.urlencoded({
+        extended: true,
+        limit: "10mb"
+    })
+);
+
+app.use(
+    cors({
+        origin:
+            process.env.NODE_ENV === "production"
+                ? []
+                : [
+                    "http://localhost:5173",
+                    "http://127.0.0.1:5173",
+                    "http://localhost:3000",
+                    "http://localhost:3001"
+                ],
+
+        credentials: true,
+
+        methods: [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "PATCH",
+            "OPTIONS"
         ],
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
 
+        allowedHeaders: [
+            "Content-Type",
+            "Authorization"
+        ]
+    })
+);
 
-// Middlewares personalizados
 app.use(validateContentType);
 app.use(sanitizeInput);
 app.use(validateJSON);
 
-// Middleware para logging de requests (solo en desarrollo)
-if (process.env.NODE_ENV !== 'production') {
+/* ==============================
+   LOG DE REQUESTS
+============================== */
+
+if (process.env.NODE_ENV !== "production") {
     app.use((req, res, next) => {
-        console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+
+        console.log(
+            `${new Date().toISOString()} - ${req.method} ${req.url}`
+        );
+
         next();
     });
 }
 
-/**
- * CONFIGURACIÓN DE RUTAS
- */
+/* ==============================
+   RUTA PRINCIPAL
+============================== */
 
-// Ruta de health check
-app.get('/', (req, res) => {
+app.get("/", (req, res) => {
+
     res.status(200).json({
         success: true,
-        message: 'API de Usuarios funcionando correctamente',
-        version: '1.0.0',
-        timestamp: new Date().toISOString(),
-        endpoints: {
-            users: `${API_PREFIX}/users`,
-            auth: `${API_PREFIX}/auth`,
-            health: '/',
-            docs: '/docs'
-        }
-    });
-});
-
-// Ruta de health check para monitoreo
-app.get('/health', async (req, res) => {
-    try {
-        // Verificar conexión a la base de datos
-        const dbConnected = await testConnection();
-        
-        res.status(200).json({
-            success: true,
-            status: 'healthy',
-            timestamp: new Date().toISOString(),
-            services: {
-                database: dbConnected ? 'connected' : 'disconnected',
-                server: 'running'
-            }
-        });
-    } catch (error) {
-        res.status(503).json({
-            success: false,
-            status: 'unhealthy',
-            timestamp: new Date().toISOString(),
-            error: error.message
-        });
-    }
-});
-
-// Rutas de la API
-app.use(`${API_PREFIX}/users`, userRoutes);
-app.use(`${API_PREFIX}/auth`, authRoutes);
-app.use(`${API_PREFIX}/owners`, ownerRoutes);
-app.use(`${API_PREFIX}/patients`, patientRoutes);
-app.use(`${API_PREFIX}/appointments`, appointmentRoutes);
-
-// Ruta para documentación básica
-app.get('/docs', (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: 'Documentación de la API',
-        baseUrl: `${req.protocol}://${req.get('host')}${API_PREFIX}`,
-        endpoints: {
-            // Autenticación
-            'POST /auth/register': 'Registrar nuevo usuario',
-            'POST /auth/login': 'Iniciar sesión',
-            'GET /auth/profile': 'Obtener perfil (requiere token)',
-            'PUT /auth/profile': 'Actualizar perfil (requiere token)',
-            'POST /auth/refresh': 'Renovar token',
-            'POST /auth/logout': 'Cerrar sesión',
-            // Usuarios
-            'GET /users': 'Obtener todos los usuarios (con paginación)',
-            'GET /users/search?q=nombre': 'Buscar usuarios por nombre',
-            'GET /users/stats': 'Obtener estadísticas de usuarios',
-            'GET /users/:id': 'Obtener usuario por ID',
-            'POST /users': 'Crear nuevo usuario',
-            'PUT /users/:id': 'Actualizar usuario',
-            'DELETE /users/:id': 'Eliminar usuario'
-        },
-        examples: {
-            register: {
-                nombre: 'Juan Pérez',
-                email: 'juan@ejemplo.com',
-                telefono: '+1234567890',
-                password: 'MiPassword123!'
-            },
-            login: {
-                email: 'juan@ejemplo.com',
-                password: 'MiPassword123!'
-            }
-        }
-    });
-});
-
-/**
- * MANEJO DE ERRORES
- */
-
-// Middleware para rutas no encontradas
-app.use((req, res) => {
-    res.status(404).json({
-        success: false,
-        message: 'Ruta no encontrada',
-        requestedUrl: req.originalUrl,
-        availableEndpoints: {
-            health: '/',
-            docs: '/docs',
-            auth: `${API_PREFIX}/auth`,
-            users: `${API_PREFIX}/users`
-        }
-    });
-});
-
-// Middleware global de manejo de errores
-app.use((err, req, res, next) => {
-    console.error('Error global:', err);
-
-    // Error de JSON malformado
-    if (err.type === 'entity.parse.failed') {
-        return res.status(400).json({
-            success: false,
-            message: 'JSON malformado',
-            error: 'La estructura del JSON enviado no es válida'
-        });
-    }
-
-    // Error de payload muy grande
-    if (err.type === 'entity.too.large') {
-        return res.status(413).json({
-            success: false,
-            message: 'Payload demasiado grande',
-            error: 'El tamaño de los datos enviados excede el límite permitido'
-        });
-    }
-
-    // Error genérico del servidor
-    res.status(err.status || 500).json({
-        success: false,
-        message: 'Error interno del servidor',
-        error: process.env.NODE_ENV === 'production' 
-            ? 'Algo salió mal en el servidor' 
-            : err.message,
+        message: "API Aura Barber Studio funcionando correctamente",
+        version: "1.0.0",
         timestamp: new Date().toISOString()
     });
+
 });
 
-/**
- * INICIALIZACIÓN DEL SERVIDOR
- */
+/* ==============================
+   HEALTH CHECK
+============================== */
 
-// Función para inicializar la aplicación
-const initializeApp = async () => {
+app.get("/health", async (req, res) => {
+
     try {
-        // Probar conexión a la base de datos
-        console.log('🔍 Verificando conexión a la base de datos...');
+
         const dbConnected = await testConnection();
-        
-        if (!dbConnected) {
-            console.error('❌ No se pudo conectar a la base de datos');
-            console.log('💡 Asegúrate de que MySQL esté ejecutándose y las credenciales sean correctas');
-            console.log('💡 Revisa el archivo .env para la configuración de la base de datos');
-        }
 
-        // Iniciar servidor
-        const server = app.listen(PORT, () => {
-            console.log('🚀 Servidor iniciado correctamente');
-            console.log(`🌐 URL: http://localhost:${PORT}`);
-            console.log(`📋 API Base: http://localhost:${PORT}${API_PREFIX}`);
-            console.log(`📖 Documentación: http://localhost:${PORT}/docs`);
-            console.log(`💚 Health Check: http://localhost:${PORT}/health`);
-            console.log(`🔧 Entorno: ${process.env.NODE_ENV || 'development'}`);
-        });
+        res.status(dbConnected ? 200 : 503).json({
 
-        // Manejo graceful de cierre del servidor
-        process.on('SIGTERM', () => {
-            console.log('🛑 Recibida señal SIGTERM, cerrando servidor...');
-            server.close(() => {
-                console.log('✅ Servidor cerrado correctamente');
-                process.exit(0);
-            });
-        });
+            success: dbConnected,
 
-        process.on('SIGINT', () => {
-            console.log('🛑 Recibida señal SIGINT (Ctrl+C), cerrando servidor...');
-            server.close(() => {
-                console.log('✅ Servidor cerrado correctamente');
-                process.exit(0);
-            });
+            status: dbConnected
+                ? "healthy"
+                : "unhealthy",
+
+            services: {
+
+                database: dbConnected
+                    ? "connected"
+                    : "disconnected",
+
+                server: "running"
+
+            },
+
+            timestamp: new Date().toISOString()
+
         });
 
     } catch (error) {
-        console.error('❌ Error al inicializar la aplicación:', error.message);
-        process.exit(1);
+
+        res.status(503).json({
+
+            success: false,
+
+            status: "unhealthy",
+
+            error: error.message
+
+        });
+
     }
+
+});
+
+/* ==============================
+   RUTAS API
+============================== */
+
+app.use(
+    `${API_PREFIX}/users`,
+    userRoutes
+);
+
+app.use(
+    `${API_PREFIX}/auth`,
+    authRoutes
+);
+
+app.use(
+    `${API_PREFIX}/appointments`,
+    appointmentRoutes
+);
+
+app.use(
+    `${API_PREFIX}/services`,
+    serviceRoutes
+);
+
+app.use(
+    `${API_PREFIX}/barbers`,
+    barberRoutes
+);
+
+/* ==============================
+   DOCUMENTACIÓN
+============================== */
+
+app.get("/docs", (req, res) => {
+
+    res.status(200).json({
+
+        success: true,
+
+        name: "Aura Barber Studio API",
+
+        version: "1.0.0",
+
+        baseUrl:
+            `${req.protocol}://${req.get("host")}${API_PREFIX}`,
+
+        endpoints: {
+
+            users:
+                `${API_PREFIX}/users`,
+
+            auth:
+                `${API_PREFIX}/auth`,
+
+            appointments:
+                `${API_PREFIX}/appointments`,
+
+            services:
+                `${API_PREFIX}/services`,
+
+            barbers:
+                `${API_PREFIX}/barbers`,
+
+            health:
+                "/health"
+
+        }
+
+    });
+
+});
+
+/* ==============================
+   RUTA NO ENCONTRADA
+============================== */
+
+app.use((req, res) => {
+
+    res.status(404).json({
+
+        success: false,
+
+        message: "Ruta no encontrada",
+
+        requestedUrl: req.originalUrl
+
+    });
+
+});
+
+/* ==============================
+   MANEJO GLOBAL DE ERRORES
+============================== */
+
+app.use((err, req, res, next) => {
+
+    console.error("Error global:", err);
+
+    if (err.type === "entity.parse.failed") {
+
+        return res.status(400).json({
+
+            success: false,
+
+            message: "JSON malformado"
+
+        });
+
+    }
+
+    if (err.type === "entity.too.large") {
+
+        return res.status(413).json({
+
+            success: false,
+
+            message: "Payload demasiado grande"
+
+        });
+
+    }
+
+    res.status(err.status || 500).json({
+
+        success: false,
+
+        message: "Error interno del servidor",
+
+        error:
+            process.env.NODE_ENV === "production"
+                ? "Algo salió mal en el servidor"
+                : err.message,
+
+        timestamp: new Date().toISOString()
+
+    });
+
+});
+
+/* ==============================
+   INICIAR SERVIDOR
+============================== */
+
+const initializeApp = async () => {
+
+    try {
+
+        console.log(
+            "🔍 Verificando conexión a la base de datos..."
+        );
+
+        const dbConnected =
+            await testConnection();
+
+        if (!dbConnected) {
+
+            console.error(
+                "❌ No se pudo conectar a MySQL"
+            );
+
+            process.exit(1);
+
+        }
+
+        const server = app.listen(PORT, () => {
+
+            console.log(
+                "🚀 Servidor Aura Barber Studio iniciado"
+            );
+
+            console.log(
+                `🌐 URL: http://localhost:${PORT}`
+            );
+
+            console.log(
+                `📋 API: http://localhost:${PORT}${API_PREFIX}`
+            );
+
+            console.log(
+                `💚 Health: http://localhost:${PORT}/health`
+            );
+
+        });
+
+        process.on("SIGINT", () => {
+
+            console.log(
+                "\n🛑 Cerrando servidor..."
+            );
+
+            server.close(() => {
+
+                console.log(
+                    "✅ Servidor cerrado"
+                );
+
+                process.exit(0);
+
+            });
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "❌ Error al iniciar la aplicación:",
+            error.message
+        );
+
+        process.exit(1);
+
+    }
+
 };
 
-// Inicializar aplicación solo si este archivo se ejecuta directamente
 if (require.main === module) {
     initializeApp();
 }
 
-// Exportar app para pruebas
 module.exports = app;

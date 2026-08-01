@@ -1,77 +1,89 @@
 /**
  * Configuración de conexión a la base de datos MySQL
- * @description Este módulo maneja la conexión a MySQL usando mysql2 con promesas
+ * Aura Barber Studio
  */
 
-const mysql = require('mysql2/promise');
-require('dotenv').config();
+const mysql = require("mysql2/promise");
+require("dotenv").config();
 
-/**
- * Configuración de la conexión a la base de datos
- * @type {Object}
- */
 const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
+    host: process.env.DB_HOST || "localhost",
     port: process.env.DB_PORT || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'usuarios_db',
+    user: process.env.DB_USER || "root",
+    password: process.env.DB_PASSWORD || "",
+    database: process.env.DB_NAME || "aura_barber_studio",
+
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
 };
 
-/**
- * Pool de conexiones a la base de datos
- * @type {mysql.Pool}
- */
 const pool = mysql.createPool(dbConfig);
 
 /**
- * Función para probar la conexión a la base de datos
- * @returns {Promise<boolean>} True si la conexión es exitosa
+ * Probar conexión con MySQL
  */
 const testConnection = async () => {
     try {
         const connection = await pool.getConnection();
-        console.log('✅ Conexión a MySQL establecida correctamente');
+
+        console.log("✅ Conexión a MySQL establecida correctamente");
+        console.log(`📦 Base de datos: ${dbConfig.database}`);
+
         connection.release();
+
         return true;
+
     } catch (error) {
-        console.error('❌ Error al conectar con MySQL:', error.message);
+
+        console.error("❌ Error al conectar con MySQL:");
+        console.error(error.message);
+
         return false;
     }
 };
 
 /**
- * Función para cerrar todas las conexiones del pool
- * @returns {Promise<void>}
+ * Obtener una conexión del pool
  */
-const closePool = async () => {
+const getConnection = async () => {
     try {
-        await pool.end();
-        console.log('🔌 Pool de conexiones cerrado');
+
+        return await pool.getConnection();
+
     } catch (error) {
-        console.error('❌ Error al cerrar el pool:', error.message);
+
+        console.error(
+            "❌ Error al obtener conexión del pool:",
+            error.message
+        );
+
+        throw error;
     }
 };
 
 /**
- * Función para obtener una conexión del pool
- * @returns {Promise<mysql.Connection>} Conexión a la base de datos
+ * Cerrar el pool
  */
-const getConnection = async () => {
+const closePool = async () => {
     try {
-        return await pool.getConnection();
+
+        await pool.end();
+
+        console.log("🔌 Pool de conexiones cerrado");
+
     } catch (error) {
-        console.error('❌ Error al obtener conexión del pool:', error.message);
-        throw error;
+
+        console.error(
+            "❌ Error al cerrar el pool:",
+            error.message
+        );
     }
 };
 
 module.exports = {
     pool,
     testConnection,
-    closePool,
-    getConnection
+    getConnection,
+    closePool
 };

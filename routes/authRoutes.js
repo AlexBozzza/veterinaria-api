@@ -6,34 +6,64 @@
 const express = require('express');
 const router = express.Router();
 
-const { authenticateToken } = require("../middleware/auth");
-
-// Alias para compatibilidad
-const authMiddleware = authenticateToken;
+const { authenticateToken } = require('../middleware/auth');
 
 const AuthController = require('../controllers/authController');
-const { 
+
+const {
     validateRegister,
     validateLogin,
     validateProfileUpdate
 } = require('../middleware/validation');
 
+
 // 📌 Registro
-router.post('/register', validateRegister, AuthController.register);
+router.post(
+    '/register',
+    validateRegister,
+    AuthController.register
+);
+
 
 // 📌 Login
-router.post('/login', validateLogin, AuthController.login);
+router.post(
+    '/login',
+    validateLogin,
+    AuthController.login
+);
+
 
 // 📌 Obtener perfil
-router.get('/profile', authenticateToken, AuthController.getProfile);
+router.get(
+    '/profile',
+    authenticateToken,
+    AuthController.getProfile
+);
+
 
 // 📌 Actualizar perfil
-router.put('/profile', authMiddleware, AuthController.updateProfile);
+router.put(
+    '/profile',
+    validateProfileUpdate,
+    authenticateToken,
+    AuthController.updateProfile
+);
+
 
 // 📌 Refresh token
-router.post('/refresh', authenticateToken, AuthController.refreshToken);
+router.post(
+    '/refresh',
+    authenticateToken,
+    AuthController.refreshToken
+);
+
 
 // 📌 Logout
-router.post('/logout', authenticateToken, AuthController.logout);
+router.post(
+    '/logout',
+    authenticateToken,
+    AuthController.logout
+);
+
 
 module.exports = router;

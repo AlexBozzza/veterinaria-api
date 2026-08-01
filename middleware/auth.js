@@ -27,10 +27,14 @@ const authenticateToken = async (req, res, next) => {
         }
 
         // Verificar y decodificar el token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default_secret_key');
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET || 'default_secret_key'
+        );
 
         // Verificar que el usuario aún existe
         const user = await User.findById(decoded.userId);
+
         if (!user) {
             return res.status(401).json({
                 success: false,
@@ -42,11 +46,14 @@ const authenticateToken = async (req, res, next) => {
         // Agregar información del usuario al request
         req.user = {
             userId: decoded.userId,
-            email: decoded.email
+            email: decoded.email,
+            role: user.role
         };
 
         next();
+
     } catch (error) {
+
         if (error.name === 'JsonWebTokenError') {
             return res.status(401).json({
                 success: false,
@@ -64,6 +71,7 @@ const authenticateToken = async (req, res, next) => {
         }
 
         console.error('Error en authenticateToken:', error);
+
         return res.status(500).json({
             success: false,
             message: 'Error de autenticación',
@@ -88,17 +96,23 @@ const optionalAuth = async (req, res, next) => {
             return next(); // Continuar sin autenticación
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default_secret_key');
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET || 'default_secret_key'
+        );
+
         const user = await User.findById(decoded.userId);
 
         if (user) {
             req.user = {
                 userId: decoded.userId,
-                email: decoded.email
+                email: decoded.email,
+                role: user.role
             };
         }
 
         next();
+
     } catch (error) {
         // En caso de error, simplemente continuar sin autenticación
         next();
@@ -112,8 +126,8 @@ const optionalAuth = async (req, res, next) => {
  */
 const authorizeRoles = (allowedRoles = []) => {
     return (req, res, next) => {
+
         // Por ahora, solo verificamos que el usuario esté autenticado
-        // En el futuro se puede extender para manejar roles específicos
         if (!req.user) {
             return res.status(401).json({
                 success: false,
@@ -121,7 +135,7 @@ const authorizeRoles = (allowedRoles = []) => {
             });
         }
 
-        // Aquí se podría agregar lógica de roles en el futuro
+        // Aquí agregaremos la lógica de roles cuando la necesitemos
         // if (!allowedRoles.includes(req.user.role)) {
         //     return res.status(403).json({
         //         success: false,
@@ -140,6 +154,7 @@ const authorizeRoles = (allowedRoles = []) => {
  * @param {Function} next - Función next de Express
  */
 const verifyOwnership = (req, res, next) => {
+
     const requestedUserId = parseInt(req.params.id);
     const currentUserId = req.user.userId;
 

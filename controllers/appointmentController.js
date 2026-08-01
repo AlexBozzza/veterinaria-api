@@ -2,115 +2,261 @@
  * Controlador de Citas
  */
 
-const Appointment = require('../models/Appointment');
+const Appointment = require("../models/Appointment");
 
 class AppointmentController {
-  /**
-   * Crear cita
-   */
+
+  // ✅ Crear cita
   static async createAppointment(req, res) {
+
     try {
-      console.log('📥 BODY RECIBIDO:', req.body);
 
-      const { patient_id, owner_id, fecha, hora, motivo } = req.body;
+      const {
+        user_id,
+        barber_id,
+        service_id,
+        appointment_date,
+        start_time,
+        end_time,
+        notes
+      } = req.body;
 
-      // 🔹 Validaciones básicas
-      if (!patient_id || !owner_id || !fecha || !hora) {
-        console.log('❌ Datos incompletos');
+      // Validaciones básicas
+      if (
+        !user_id ||
+        !barber_id ||
+        !service_id ||
+        !appointment_date ||
+        !start_time ||
+        !end_time
+      ) {
         return res.status(400).json({
           success: false,
-          message: 'Datos incompletos',
+          message: "Datos incompletos"
         });
       }
 
-      // 🔹 validar horario 9:00 a 17:30
-      if (!AppointmentController.isValidHour(hora)) {
-        console.log('❌ Hora inválida:', hora);
-        return res.status(400).json({
-          success: false,
-          message: 'Hora fuera de horario permitido (9:00–17:30)',
-        });
-      }
+      // Verificar disponibilidad
+      const available = await Appointment.isTimeAvailable(
+        barber_id,
+        appointment_date,
+        start_time,
+        end_time
+      );
 
-      // 🔹 verificar slot ocupado
-      const exists = await Appointment.existsSlot(fecha, hora);
-      console.log('🕒 Slot ocupado?', exists);
-
-      if (exists) {
+      if (!available) {
         return res.status(409).json({
           success: false,
-          message: 'Este horario ya está ocupado',
+          message: "El horario seleccionado ya está ocupado"
         });
       }
 
-      const newAppointment = await Appointment.create({
-        patient_id,
-        owner_id,
-        fecha,
-        hora,
-        motivo,
+      const appointment = await Appointment.create({
+        user_id,
+        barber_id,
+        service_id,
+        appointment_date,
+        start_time,
+        end_time,
+        notes
       });
-
-      console.log('✅ CITA CREADA');
 
       res.status(201).json({
         success: true,
-        message: 'Cita creada correctamente',
-        data: newAppointment,
+        message: "Cita creada correctamente",
+        data: appointment
       });
+
     } catch (error) {
-      console.error('💥 Error en createAppointment:', error);
+
+      console.error("Error creando cita:", error);
+
       res.status(500).json({
         success: false,
-        message: 'Error interno del servidor',
+        message: "Error interno del servidor"
       });
+
     }
+
   }
 
-  /**
-   * Obtener citas por fecha
-   */
-  static async getByDate(req, res) {
+
+  // ✅ Obtener todas
+  static async getAppointments(req, res) {
+
     try {
-      const { fecha } = req.query;
 
-      if (!fecha) {
-        return res.status(400).json({
-          success: false,
-          message: 'Debe enviar la fecha',
-        });
-      }
-
-      const appointments = await Appointment.findByDate(fecha);
+      const appointments = await Appointment.findAll();
 
       res.json({
         success: true,
-        data: appointments,
+        data: appointments
       });
+
     } catch (error) {
-      console.error('Error en getByDate:', error);
+
+      console.error(error);
+
       res.status(500).json({
         success: false,
-        message: 'Error interno del servidor',
+        message: "Error obteniendo citas"
       });
+
     }
+
   }
 
-  /**
-   * Validar hora en intervalos de 30 min
-   */
-  static isValidHour(hora) {
-    const [h, m] = hora.split(':').map(Number);
 
-    const minutes = h * 60 + m;
-    const start = 9 * 60;      // 09:00
-    const end = 17 * 60 + 30;  // 17:30
+  // ✅ Obtener por ID
+  static async getAppointmentById(req, res) {
 
-    if (minutes < start || minutes > end) return false;
-    if (m !== 0 && m !== 30) return false;
+    try {
 
-    return true;
+      const appointment = await Appointment.findById(req.params.id);
+
+      if (!appointment) {
+        return res.status(404).json({
+          success: false,
+          message: "Cita no encontrada"
+        });
+      }
+
+      res.json({
+        success: true,
+        data: appointment
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: "Error obteniendo cita"
+      });
+
+    }
+
   }
+
+
+  // ✅ Obtener por fecha
+  static async getAppointmentsByDate(req, res) {
+
+    try {
+
+      const { appointment_date } = req.query;
+
+      const appointments =
+        await Appointment.findByDate(appointment_date);
+
+      res.json({
+        success: true,
+        data: appointments
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: "Error obteniendo citas"
+      });
+
+    }
+
+  }
+
+
+  // ✅ Obtener agenda de un barbero
+  static async getBarberAppointments(req, res) {
+
+    try {
+
+      const { barber_id, appointment_date } = req.query;
+
+      const appointments =
+        await Appointment.findByBarberAndDate(
+          barber_id,
+          appointment_date
+        );
+
+      res.json({
+        success: true,
+        data: appointments
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: "Error obteniendo agenda"
+      });
+
+    }
+
+  }
+
+
+  // ✅ Cambiar estado
+  static async updateStatus(req, res) {
+
+    try {
+
+      const { id } = req.params;
+      const { status } = req.body;
+
+      const appointment =
+        await Appointment.updateStatus(id, status);
+
+      res.json({
+        success: true,
+        message: "Estado actualizado correctamente",
+        data: appointment
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: "Error actualizando estado"
+      });
+
+    }
+
+  }
+
+
+  // ✅ Eliminar cita
+  static async deleteAppointment(req, res) {
+
+    try {
+
+      await Appointment.delete(req.params.id);
+
+      res.json({
+        success: true,
+        message: "Cita eliminada correctamente"
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: "Error eliminando cita"
+      });
+
+    }
+
+  }
+
 }
 
 module.exports = AppointmentController;
